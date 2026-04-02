@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Step Timer | Ultimate Custom</title>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+    <style>
+        :root { 
+            --bg-dark: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.8);
+            --primary: #38bdf8; 
+            --accent: #818cf8;
+            --warning: #fbbf24;
+            --danger: #ef4444;
+            --text-main: #f1f5f9;
+            --text-dim: #94a3b8;
+            --success: #22c55e;
+            --glow-primary: rgba(56, 189, 248, 0.6);
+            --glow-warning: rgba(251, 191, 36, 0.9);
+        }
+
+        * { box-sizing: border-box; transition: all 0.3s ease; }
+        
+        body { 
+            font-family: 'Inter', -apple-system, sans-serif; 
+            background: radial-gradient(circle at top right, #1e293b, #0f172a);
+            margin: 0; color: var(--text-main);
+            min-height: 100vh;
+        }
+        
+        .container { display: flex; flex-direction: column; min-height: 100vh; }
+
+        .setup-area { 
+            background: rgba(15, 23, 42, 0.9);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding: 30px; flex-shrink: 0; z-index: 10;
+        }
+
+        @media (min-width: 768px) {
+            .container { flex-direction: row; }
+            .setup-area { 
+                width: 380px; height: 100vh; 
+                border-right: 1px solid rgba(255,255,255,0.1); 
+                position: sticky; top: 0; overflow-y: auto; 
+            }
+        }
+
+        h2 { 
+            font-size: 2rem; font-weight: 800; margin-bottom: 25px;
+            background: linear-gradient(to right, var(--primary), var(--accent));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            letter-spacing: -0.02em;
+        }
+
+        h3 { font-size: 0.75rem; color: var(--primary); text-transform: uppercase; letter-spacing: 2px; margin: 30px 0 10px 0; border-bottom: 1px solid rgba(56, 189, 248, 0.2); padding-bottom: 5px; }
+
+        /* 音声ボタン追加 */
+        .btn-voice { 
+            background: var(--accent); color: white; border: none; padding: 14px; border-radius: 12px; 
+            cursor: pointer; width: 100%; font-weight: 800; margin-bottom: 20px; display: flex; align-items: center; justify-content: center; gap: 10px;
+            box-shadow: 0 4px 14px rgba(129, 140, 248, 0.3);
+        }
+        .btn-voice.active { background: var(--danger); animation: pulse-voice 1.5s infinite; }
+        @keyframes pulse-voice { 0% { box-shadow: 0 0 0 0px rgba(239, 68, 68, 0.7); } 100% { box-shadow: 0 0 0 15px rgba(239, 68, 68, 0); } }
+
+        input { 
+            background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.15);
+            padding: 14px; border-radius: 10px; color: white; font-size: 1rem; width: 100%;
+            margin-bottom: 10px;
+        }
+        input:focus { outline: none; border-color: var(--primary); background: rgba(255,255,255,0.1); }
+
+        #in-time { 
+            font-family: 'JetBrains Mono', monospace; font-size: 1.6rem; text-align: center;
+            color: var(--primary); letter-spacing: 2px; cursor: default;
+        }
+
+        .quick-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 20px; }
+        .q-btn { 
+            padding: 10px 0; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;
+            background: rgba(255,255,255,0.03); color: var(--text-dim); cursor: pointer; font-size: 0.8rem;
+        }
+        .q-btn:hover { background: var(--primary); color: var(--bg-dark); border-color: var(--primary); }
+
+        .btn-add { 
+            background: var(--primary); color: var(--bg-dark); border: none; padding: 16px; 
+            border-radius: 12px; cursor: pointer; font-weight: 800; width: 100%; font-size: 1rem;
+            box-shadow: 0 4px 14px rgba(56, 189, 248, 0.4);
+        }
+
+        /* プリセットUI */
+        .preset-item { display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.05); padding: 12px; border-radius: 10px; margin-bottom: 8px; cursor: pointer; font-size: 0.9rem; }
+        .preset-item:hover { background: rgba(255,255,255,0.1); }
+        .btn-del-p { color: var(--danger); opacity: 0.5; padding: 5px; }
+
+        .btn-clear-all { 
+            background: transparent; color: var(--danger); border: 1px solid var(--danger);
+            padding: 10px; border-radius: 10px; cursor: pointer; width: 100%; margin-top: 30px; font-size: 0.8rem; opacity: 0.4;
+        }
+
+        /* 右側：タイマーリスト */
+        .display-area { flex-grow: 1; padding: 30px; }
+        #timer-list { display: flex; flex-direction: column; gap: 20px; }
+
+        .timer-card { 
+            background: var(--card-bg); border-radius: 20px; padding: 25px;
+            border: 1px solid rgba(255,255,255,0.05); box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            position: relative; display: flex; align-items: flex-start; gap: 20px; overflow: visible;
+        }
+        
+        /* 並び替えハンドル */
+        .drag-handle { cursor: grab; color: var(--text-dim); font-size: 1.8rem; padding-top: 10px; opacity: 0.4; }
+        .drag-handle:hover { opacity: 1; color: var(--primary); }
+        .card-body { flex-grow: 1; }
+
+        .timer-card::before {
+            content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 6px;
+            background: var(--text-dim); opacity: 0.2; border-radius: 20px 0 0 20px;
+        }
+        .timer-card.linked-group::before { background: var(--accent); opacity: 1; }
+        .timer-card.active { border-color: rgba(56, 189, 248, 0.3); background: rgba(15, 23, 42, 0.6); }
+        .timer-card.active::before { background: var(--primary); opacity: 1; box-shadow: 0 0 20px var(--primary); }
+
+        .card-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 15px; }
+        .name { font-size: 1.4rem; font-weight: 700; color: var(--text-main); letter-spacing: -0.01em; }
+        .digits { font-family: 'JetBrains Mono', monospace; font-size: 3rem; font-weight: 500; color: var(--text-main); line-height: 1; letter-spacing: -0.03em; }
+
+        /* プログレスバー */
+        .progress-container { 
+            height: 18px; background: rgba(0,0,0,0.4); border-radius: 9px; 
+            position: relative; overflow: visible; margin: 15px 0 30px 0; 
+            border: 1px solid rgba(255,255,255,0.08);
+        }
+        .guide-line { position: absolute; width: 2px; background: rgba(255, 255, 255, 0.4); z-index: 5; top: -3px; bottom: -3px; border-radius: 1px; }
+
+        .progress-bar { 
+            height: 100%; border-radius: 9px;
+            background: linear-gradient(90deg, var(--accent), var(--primary)); width: 100%; 
+            box-shadow: 0 0 15px 2px var(--glow-primary);
+            transition: width 0.05s linear;
+        }
+        .progress-bar.warning { 
+            background: linear-gradient(90deg, var(--warning), #f59e0b); 
+            box-shadow: 0 0 30px 5px var(--glow-warning), 0 0 10px 2px #fff;
+        }
+
+        .card-controls { display: flex; gap: 10px; }
+        .btn-sm { 
+            padding: 12px 18px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1);
+            background: rgba(255,255,255,0.05); color: white; cursor: pointer; font-size: 0.9rem;
+        }
+        .btn-play { flex-grow: 1; background: var(--success); border: none; color: var(--bg-dark); font-weight: 800; }
+
+        .status-box { margin-top: 30px; padding: 20px; border-radius: 12px; background: rgba(56, 189, 248, 0.03); border: 1px solid rgba(56, 189, 248, 0.15); }
+        .next-select { background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); color: var(--accent); padding: 5px 10px; border-radius: 6px; font-size: 0.8rem; }
+
+        /* 終了状態 */
+        .is-flashing { animation: pulse-red 1s infinite; }
+        @keyframes pulse-red { 0%, 100% { background: rgba(239, 68, 68, 0.1); } 50% { background: rgba(239, 68, 68, 0.25); } }
+        .is-static-red { background: rgba(239, 68, 68, 0.15) !important; border-color: var(--danger) !important; }
+        .is-static-red::before { background: var(--danger) !important; box-shadow: 0 0 20px var(--danger); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="setup-area">
+        <h2>Step Timer</h2>
+        
+        <button id="voice-btn" class="btn-voice" onclick="toggleVoice()">
+            <span id="voice-icon">🎙</span> <span id="voice-text">音声認識 OFF</span>
+        </button>
+
+        <input type="text" id="in-name" placeholder="工程名を入力...">
+        <input type="text" id="in-time" value="00:00:00" readonly>
+
+        <div class="quick-grid">
+            <button class="q-btn" onclick="quickAdd(10)">+10s</button>
+            <button class="q-btn" onclick="quickAdd(30)">+30s</button>
+            <button class="q-btn" onclick="quickAdd(60)">+1m</button>
+            <button class="q-btn" onclick="quickAdd(300)">+5m</button>
+            <button class="q-btn" onclick="quickAdd(600)">+10m</button>
+            <button class="q-btn" onclick="quickAdd(1800)">+30m</button>
+            <button class="q-btn" onclick="quickAdd(3600)">+1h</button>
+            <button class="q-btn" onclick="resetInput()" style="color: var(--danger)">C</button>
+        </div>
+        
+        <button class="btn-add" onclick="addTask()">工程をリストに追加</button>
+
+        <h3>Templates</h3>
+        <input type="text" id="preset-name" placeholder="テンプレート名...">
+        <button class="btn-add" style="background: var(--accent); color: white;" onclick="savePreset()">現在の工程を保存</button>
+        <div id="preset-list" style="margin-top: 15px;"></div>
+
+        <div class="status-box">
+            <span style="font-weight:bold; font-size:0.8rem; color:var(--primary); letter-spacing:1px;">System Status</span>
+            <div id="status-text" style="font-size: 0.85rem; color: var(--text-dim); margin-top: 10px; line-height: 1.6;">準備完了</div>
+        </div>
+
+        <button class="btn-clear-all" onclick="clearAllTasks()">全てのデータを消去</button>
+    </div>
+    
+    <div class="display-area">
+        <div id="timer-list"></div>
+    </div>
+</div>
+
+<script>
+    let taskList = [];
+    let presets = JSON.parse(localStorage.getItem('step_timer_presets') || '{}');
+    let inputDigits = ""; 
+    let mainTickInterval = null;
+
+    // --- 音声認識エンジン統合 ---
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition;
+    let isVoiceActive = false;
+
+    if (SpeechRecognition) {
+        recognition = new SpeechRecognition();
+        recognition.lang = 'ja-JP';
+        recognition.interimResults = false;
+        recognition.continuous = false;
+
+        recognition.onresult = (event) => {
+            const transcript = event.results[0][0].transcript;
+            processVoiceCommand(transcript);
+        };
+
+        recognition.onend = () => { if (isVoiceActive) recognition.start(); };
+        recognition.onerror = () => { if (isVoiceActive) setTimeout(() => recognition.start(), 1000); };
+    }
+
+    function toggleVoice() {
+        if (!recognition) return alert("このブラウザは音声認識に対応していません。Chromeを推奨します。");
+        isVoiceActive = !isVoiceActive;
+        const btn = document.getElementById('voice-btn');
+        const txt = document.getElementById('voice-text');
+        if (isVoiceActive) {
+            recognition.start();
+            btn.classList.add('active');
+            txt.innerText = "音声認識 ON (待機中...)";
+        } else {
+            recognition.stop();
+            btn.classList.remove('active');
+            txt.innerText = "音声認識 OFF";
+        }
+    }
+
+    function processVoiceCommand(text) {
+        // ステータス画面に認識内容を表示
+        const statusEl = document.getElementById('status-text');
+        const originalContent = statusEl.innerHTML;
+        statusEl.innerHTML = `<span style="color:var(--success)">👂 「${text}」</span><br>` + originalContent;
+
+        // キーワード「タイマー」または「ステップ」が含まれている場合のみ実行
+        if (!text.includes("タイマー") && !text.includes("ステップ")) return;
+
+        if (text.includes("停止") || text.includes("ストップ") || text.includes("止めて")) {
+            taskList.forEach(t => { if(t.isRunning) toggleTask(t.id); });
+        } else if (text.includes("リセット")) {
+            taskList.forEach(t => { if(t.finishState !== "none") toggleTask(t.id); });
+        } else if (text.includes("次") && (text.includes("スタート") || text.includes("開始"))) {
+            const next = taskList.find(t => !t.isRunning && t.finishState === "none");
+            if (next) toggleTask(next.id);
+        } else {
+            // 工程名による個別スタート
+            taskList.forEach(task => {
+                if (text.includes(task.name) && (text.includes("スタート") || text.includes("開始"))) {
+                    if (!task.isRunning) toggleTask(task.id);
+                }
+            });
+        }
+    }
+
+    // --- Sortable.js の初期化 ---
+    const sortableArea = document.getElementById('timer-list');
+    Sortable.create(sortableArea, {
+        handle: '.drag-handle',
+        animation: 250,
+        onEnd: function() {
+            const newOrderIds = Array.from(sortableArea.children).map(el => el.id);
+            taskList = newOrderIds.map(id => taskList.find(t => t.id === id));
+            saveToStorage();
+            renderAll();
+        }
+    });
+
+    // --- キーボード入力 ---
+    window.addEventListener('keydown', (e) => {
+        if (document.activeElement.tagName === 'INPUT') return;
+        if (e.key >= '0' && e.key <= '9') {
+            if (inputDigits.length < 6) { inputDigits += e.key; syncInput(); }
+        } else if (e.key === 'Backspace') {
+            inputDigits = inputDigits.slice(0, -1); syncInput();
+        } else if (e.key === 'Enter') { addTask(); }
+    });
+
+    function syncInput() {
+        const p = inputDigits.padStart(6, '0');
+        document.getElementById('in-time').value = `${p.slice(0, 2)}:${p.slice(2, 4)}:${p.slice(4, 6)}`;
+    }
+
+    function quickAdd(sec) {
+        let cur = getSecFromDigits(); cur += sec;
+        const h = Math.floor(cur / 3600); const m = Math.floor((cur % 3600) / 60); const s = cur % 60;
+        inputDigits = (h.toString().padStart(2, '0') + m.toString().padStart(2, '0') + s.toString().padStart(2, '0')).replace(/^0+/, '');
+        syncInput();
+    }
+
+    function getSecFromDigits() {
+        const p = inputDigits.padStart(6, '0');
+        return parseInt(p.slice(0, 2)) * 3600 + parseInt(p.slice(2, 4)) * 60 + parseInt(p.slice(4, 6));
+    }
+
+    function resetInput() { inputDigits = ""; syncInput(); }
+
+    // --- テンプレート機能 ---
+    function savePreset() {
+        const name = document.getElementById('preset-name').value;
+        if (!name || taskList.length === 0) return alert("名前と工程が必要です");
+        presets[name] = JSON.parse(JSON.stringify(taskList)).map(t => {
+            t.isRunning = false; t.remain = t.duration; t.finishState = "none"; t.endTime = null; return t;
+        });
+        localStorage.setItem('step_timer_presets', JSON.stringify(presets));
+        document.getElementById('preset-name').value = "";
+        renderPresets();
+    }
+
+    function loadPreset(name) {
+        if (confirm(`テンプレート「${name}」を読み込みますか？`)) {
+            taskList = JSON.parse(JSON.stringify(presets[name]));
+            saveToStorage(); renderAll();
+        }
+    }
+
+    function deletePreset(name, e) {
+        e.stopPropagation();
+        if (confirm(`「${name}」を削除しますか？`)) {
+            delete presets[name]; localStorage.setItem('step_timer_presets', JSON.stringify(presets));
+            renderPresets();
+        }
+    }
+
+    function renderPresets() {
+        const container = document.getElementById('preset-list');
+        container.innerHTML = Object.keys(presets).map(name => `
+            <div class="preset-item" onclick="loadPreset('${name}')">
+                <span>📁 ${name}</span>
+                <span class="btn-del-p" onclick="deletePreset('${name}', event)">×</span>
+            </div>
+        `).join('');
+    }
+
+    // --- タイマー処理 ---
+    function formatToHMS(ts) {
+        const h = Math.floor(ts / 3600); const m = Math.floor((ts % 3600) / 60); const s = ts % 60;
+        return [h, m, s].map(v => v.toString().padStart(2, '0')).join(':');
+    }
+
+    function addTask() {
+        const sec = getSecFromDigits(); if (sec <= 0) return;
+        taskList.push({
+            id: 'id-' + Date.now(), name: document.getElementById('in-name').value || `Step ${taskList.length + 1}`,
+            duration: sec, remain: sec, isRunning: false, finishState: "none", nextId: "none", isMuted: false, endTime: null
+        });
+        document.getElementById('in-name').value = ""; resetInput();
+        saveToStorage(); renderAll();
+    }
+
+    function renderAll() {
+        const container = document.getElementById('timer-list');
+        container.innerHTML = taskList.map(task => {
+            const isTarget = taskList.some(t => t.nextId === task.id);
+            const ratio = task.remain / task.duration;
+            return `
+                <div class="timer-card ${task.isRunning ? 'active' : ''} ${task.finishState === 'flashing' ? 'is-flashing' : ''} ${task.finishState === 'static' ? 'is-static-red' : ''} ${task.nextId !== 'none' || isTarget ? 'linked-group' : ''}" id="${task.id}">
+                    <div class="drag-handle">≡</div>
+                    <div class="card-body">
+                        <div class="card-header">
+                            <span class="name">${task.name}</span>
+                            <select class="next-select" onchange="updateNextId('${task.id}', this.value)">
+                                <option value="none">Next: None</option>
+                                ${taskList.filter(t => t.id !== task.id).map(t => `<option value="${t.id}" ${t.id === task.nextId ? 'selected' : ''}>➔ ${t.name}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div class="digits">${formatToHMS(task.remain)}</div>
+                        <div class="progress-container">
+                            <div class="guide-line" style="left:25%"></div><div class="guide-line" style="left:50%"></div><div class="guide-line" style="left:75%"></div>
+                            <div class="progress-bar ${ratio <= 0.25 ? 'warning' : ''}" style="width:${ratio * 100}%"></div>
+                        </div>
+                        <div class="card-controls">
+                            <button class="btn-sm btn-play" onclick="toggleTask('${task.id}')">${task.isRunning ? 'PAUSE' : (task.finishState !== 'none' ? 'RESET' : 'START')}</button>
+                            <button class="btn-sm" onclick="toggleMute('${task.id}')">${task.isMuted ? '🔕' : '🔔'}</button>
+                            <button class="btn-sm" onclick="removeTask('${task.id}')">✕</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+        updateStatusMonitor();
+    }
+
+    function toggleTask(id) {
+        const task = taskList.find(t => t.id === id);
+        if (task.finishState !== "none") { 
+            task.remain = task.duration; task.finishState = "none"; task.isRunning = false; task.endTime = null;
+        } else {
+            task.isRunning = !task.isRunning;
+            task.endTime = task.isRunning ? Date.now() + (task.remain * 1000) : null;
+        }
+        saveToStorage(); renderAll(); startGlobalTick();
+    }
+
+    function startGlobalTick() {
+        if (mainTickInterval) return;
+        mainTickInterval = setInterval(() => {
+            let activeFound = false; const now = Date.now();
+            taskList.forEach(task => {
+                if (task.isRunning) {
+                    activeFound = true;
+                    const diff = task.endTime - now;
+                    task.remain = Math.max(0, Math.ceil(diff / 1000));
+                    if (diff <= 0) {
+                        task.isRunning = false; task.finishState = "flashing"; task.endTime = null;
+                        if (!task.isMuted) playChime();
+                        if (task.nextId !== "none") setTimeout(() => toggleTask(task.nextId), 100);
+                        setTimeout(() => { if(task.finishState === "flashing") { task.finishState = "static"; renderAll(); } }, 30000);
+                        saveToStorage(); renderAll();
+                    } else {
+                        const card = document.getElementById(task.id);
+                        if (card) {
+                            card.querySelector('.digits').innerText = formatToHMS(task.remain);
+                            const ratio = (diff / 1000) / task.duration;
+                            const bar = card.querySelector('.progress-bar');
+                            bar.style.width = (ratio * 100) + "%";
+                            if (ratio <= 0.25) bar.classList.add('warning');
+                        }
+                    }
+                }
+            });
+            if (!activeFound) { clearInterval(mainTickInterval); mainTickInterval = null; }
+        }, 50);
+    }
+
+    function playChime() {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        [523.25, 659.25, 783.99].forEach((f, i) => {
+            const osc = ctx.createOscillator(); const g = ctx.createGain();
+            osc.frequency.value = f; osc.type = "triangle";
+            g.gain.setValueAtTime(0, ctx.currentTime + i * 0.1);
+            g.gain.linearRampToValueAtTime(0.06, ctx.currentTime + i * 0.1 + 0.05);
+            g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.1 + 0.5);
+            osc.connect(g); g.connect(ctx.destination);
+            osc.start(ctx.currentTime + i * 0.1); osc.stop(ctx.currentTime + i * 0.1 + 0.5);
+        });
+    }
+
+    function updateNextId(id, val) { taskList.find(t => t.id === id).nextId = val; saveToStorage(); renderAll(); }
+    function toggleMute(id) { taskList.find(t => t.id === id).isMuted = !taskList.find(t => t.id === id).isMuted; saveToStorage(); renderAll(); }
+    function removeTask(id) { taskList = taskList.filter(t => t.id !== id); saveToStorage(); renderAll(); }
+    function clearAllTasks() { if (confirm("全データを消去しますか？")) { taskList = []; saveToStorage(); renderAll(); } }
+    function saveToStorage() { localStorage.setItem('step_timer_high_glow_v2', JSON.stringify(taskList)); }
+
+    function updateStatusMonitor() {
+        const st = document.getElementById('status-text');
+        if (taskList.length === 0) { st.innerText = "工程を追加してください"; return; }
+        let msgs = []; let processed = new Set();
+        taskList.forEach(t => {
+            const isTarget = taskList.some(ot => ot.nextId === t.id);
+            if (!isTarget && t.nextId !== "none" && !processed.has(t.id)) {
+                let chain = [t.name]; let cur = t; processed.add(cur.id);
+                while(cur.nextId !== "none") {
+                    let nxt = taskList.find(nt => nt.id === cur.nextId);
+                    if(!nxt || processed.has(nxt.id)) break;
+                    chain.push(nxt.name); processed.add(nxt.id); cur = nxt;
+                }
+                msgs.push(`・${chain.join(' ➔ ')} 連動中`);
+            }
+        });
+        taskList.forEach(t => { if(!processed.has(t.id) && !taskList.some(ot => ot.nextId === t.id)) msgs.push(`・${t.name} 独立動作`); });
+        st.innerHTML = msgs.join('<br>');
+    }
+
+    window.onload = () => {
+        const saved = localStorage.getItem('step_timer_high_glow_v2');
+        if (saved) { taskList = JSON.parse(saved); taskList.forEach(t => t.isRunning = false); renderAll(); }
+        renderPresets();
+    };
+</script>
+</body>
+</html>
